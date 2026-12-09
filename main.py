@@ -1,6 +1,7 @@
 from tkiteasy import *
 from pprint import pprint
 from random import randint
+from random import choice
 
 DIRECTIONS={
             ">": [(0,1)],
@@ -62,7 +63,7 @@ class Voiture:
     def choix(self, plan):
         case=lecture_position(plan, self.position[0], self.position[1])
         if case in DIRECTIONS:
-            self.direction= DIRECTIONS[case][randint(0, len(DIRECTIONS[case])-1)]
+            self.direction= choice(DIRECTIONS[case])
         else:
             self.direction = (0, 0)
 
@@ -112,7 +113,7 @@ while voiture.actif==True:
     print("Direction choisie :", voiture.direction)
 
     voiture.avancer(plan)
-    print("Après avoir avancé :", voiture.position, ",   actif :", voiture.actif)
+    print("Après avoir avancé :", voiture.position, ",  actif :", voiture.actif)
 
     if voiture.position != position_avant:
         deplacer_voiture(g, dessin_voiture, voiture)
