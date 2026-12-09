@@ -24,10 +24,10 @@ with open("plan.txt", "r") as f:
 
 
 TAILLE_CASE=20
-MARGE=3
 XFEN=c*TAILLE_CASE
 YFEN=l*TAILLE_CASE
 PAUSE=0.3
+
 g=ouvrirFenetre(XFEN, YFEN)
 
 def dessiner_plan(g, plan, l, c):
@@ -79,10 +79,10 @@ class Voiture:
         else:
             self.actif=False
 
-def dessiner_voiture(g, voiture, MARGE):
-     x=voiture.position[1]*TAILLE_CASE+MARGE
-     y=voiture.position[0]*TAILLE_CASE+MARGE
-     taille_voiture=TAILLE_CASE-2*MARGE
+def dessiner_voiture(g, voiture):
+     x=voiture.position[1]*TAILLE_CASE
+     y=voiture.position[0]*TAILLE_CASE
+     taille_voiture=TAILLE_CASE
      return g.dessinerRectangle(x, y, taille_voiture, taille_voiture, "yellow")
 
 def deplacer_voiture(g, dessin_voiture, voiture):
@@ -90,8 +90,6 @@ def deplacer_voiture(g, dessin_voiture, voiture):
     dy=voiture.direction[0]*TAILLE_CASE
     return g.deplacer(dessin_voiture, dx, dy)
                 
-
-
 while True:
     ligne_dep=randint(0, l-1)
     col_dep=randint(0, c-1)
@@ -106,7 +104,7 @@ voiture = Voiture(position_dep, (0, 0))
 print("Position de départ :", voiture.position, "Case :", case_dep)
 
 dessiner_plan(g, plan, l, c)
-dessin_voiture=dessiner_voiture(g, voiture, MARGE)
+dessin_voiture=dessiner_voiture(g, voiture)
 
 while voiture.actif==True:
     position_avant = voiture.position
