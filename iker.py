@@ -52,7 +52,13 @@ def lecture_position(plan, l, c):
     nbre_c=len(plan[l])
     if c<0 or c>=nbre_c:
         return None
-    return plan[l][c]  
+    return plan[l][c] 
+
+def position_occupee(position, voitures):
+    for voiture in voitures:
+        if voiture.actif and voiture.position==position:
+            return True
+    return False 
 
 
 class Voiture:
@@ -89,8 +95,7 @@ class Voiture:
             self.actif=False
         elif case_suivante!="#" and not position_occupee((nouv_l, nouv_c), voitures):
             self.position=(nouv_l, nouv_c)
-        else:
-            self.actif=False
+       
 
 def dessiner_voiture(g, voiture):
      x=voiture.position[1]*TAILLE_CASE
@@ -141,7 +146,7 @@ def generer_voitures(g, voitures, entrees):
 
             if randint(1, 100) <= GEN:
                 voiture=Voiture(position, (0, 0))
-                voitures.dessin= dessiner_voiture(g, voiture)
+                voiture.dessin= dessiner_voiture(g, voiture)
                 voitures.append(voiture)
 
 dessiner_plan(g, plan, l, c)
@@ -174,24 +179,32 @@ while True:
         break       
 g.fermerFenetre()
 
-voiture = Voiture(position_dep, (0, 0))
-print("Position de départ :", voiture.position, "Case :", case_dep)
-
 dessiner_plan(g, plan, l, c)
-dessin_voiture=dessiner_voiture(g, voiture)
+voitures = creer_voitures(plan, l, c, NBVEC)
+entrees = trouver_entrees(plan, l, c)
 
-while voiture.actif==True:
-    position_avant = voiture.position
-    voiture.choix(plan)
-    print("Direction choisie :", voiture.direction)
+for voiture in voitures:
+    voiture.dessin = dessiner_voiture(g, voiture)
 
-    voiture.avancer(plan)
-    print("Après avoir avancé :", voiture.position, ",  actif :", voiture.actif)
+while True:
+    for voiture in voitures:
+        position_avant = voiture.position
+        voiture.choix(plan, voitures)
+        voiture.avancer(plan, voitures)
 
-    if voiture.position != position_avant:
-        deplacer_voiture(g, dessin_voiture, voiture)
-        g.actualiser()
+        if not voiture.actif:
+            g.supprimer(voiture.dessin)
+        elif voiture.position != position_avant:
+            deplacer_voiture(g, voiture.dessin, voiture)
+
+    voitures = [v for v in voitures if v.actif]
+    generer_voitures(g, voitures, entrees)
+
+    g.actualiser()
     g.pause(PAUSE)
 
-g.attendreClic()
+    if g.recupererClic() is not None:
+        break
+
 g.fermerFenetre()
+
