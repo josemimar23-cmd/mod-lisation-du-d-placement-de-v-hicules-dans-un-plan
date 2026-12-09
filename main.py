@@ -112,7 +112,7 @@ while voiture.actif==True:
     print("Direction choisie :", voiture.direction)
 
     voiture.avancer(plan)
-    print("Après avancer -> position :", voiture.position, "| actif :", voiture.actif)
+    print("Après avoir avancé :", voiture.position, ",   actif :", voiture.actif)
 
     if voiture.position != position_avant:
         deplacer_voiture(g, dessin_voiture, voiture)

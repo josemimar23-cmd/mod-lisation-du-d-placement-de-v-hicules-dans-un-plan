@@ -24,18 +24,18 @@ with open("plan.txt", "r") as f:
 
 
 TAILLE_CASE=20
-MARGE=3
 XFEN=c*TAILLE_CASE
 YFEN=l*TAILLE_CASE
 PAUSE=0.3
+
 g=ouvrirFenetre(XFEN, YFEN)
 
 def dessiner_plan(g, plan, l, c):
-    for il in range(l):
-        for ic in range(c):
-            case=plan[il][ic]
-            x=ic*TAILLE_CASE
-            y=il*TAILLE_CASE
+    for num_l in range(l):
+        for num_c in range(c):
+            case=plan[num_l][num_c]
+            x=num_c*TAILLE_CASE
+            y=num_l*TAILLE_CASE
             if case=="#":
                 g.dessinerRectangle(x, y, TAILLE_CASE, TAILLE_CASE, "brown")
             else:
@@ -80,9 +80,9 @@ class Voiture:
             self.actif=False
 
 def dessiner_voiture(g, voiture):
-     x=voiture.position[1]*TAILLE_CASE+MARGE
-     y=voiture.position[0]*TAILLE_CASE+MARGE
-     taille_voiture=TAILLE_CASE-2*MARGE
+     x=voiture.position[1]*TAILLE_CASE
+     y=voiture.position[0]*TAILLE_CASE
+     taille_voiture=TAILLE_CASE
      return g.dessinerRectangle(x, y, taille_voiture, taille_voiture, "yellow")
 
 def deplacer_voiture(g, dessin_voiture, voiture):
@@ -90,8 +90,6 @@ def deplacer_voiture(g, dessin_voiture, voiture):
     dy=voiture.direction[0]*TAILLE_CASE
     return g.deplacer(dessin_voiture, dx, dy)
                 
-
-
 while True:
     ligne_dep=randint(0, l-1)
     col_dep=randint(0, c-1)
@@ -114,7 +112,7 @@ while voiture.actif==True:
     print("Direction choisie :", voiture.direction)
 
     voiture.avancer(plan)
-    print("Après avancer -> position :", voiture.position, "| actif :", voiture.actif)
+    print("Après avoir avancé :", voiture.position, ",   actif :", voiture.actif)
 
     if voiture.position != position_avant:
         deplacer_voiture(g, dessin_voiture, voiture)
