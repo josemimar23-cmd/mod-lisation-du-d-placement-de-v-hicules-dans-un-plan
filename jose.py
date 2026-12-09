@@ -216,7 +216,7 @@ class Plan:
             return self.feux[position] == "V"
 
 
-    # Dessine les feux avec un fond noir.
+    # Dessine les feux sous forme de disques colorés.
     def dessiner_feux(self):
         for position in self.feux:
             x = position[1] * TAILLE_CASE
@@ -227,12 +227,12 @@ class Plan:
             else:
                 couleur = "red"
 
-            fond = self.g.dessinerRectangle(
-                x, y, 12, 12, "black"
+            fond = self.g.dessinerDisque(
+                x + 6, y + 6, 6, "black"
             )
 
-            feu = self.g.dessinerRectangle(
-                x + 2, y + 2, 8, 8, couleur
+            feu = self.g.dessinerDisque(
+                x + 6, y + 6, 4, couleur
             )
 
             self.dessins_feux[position] = (fond, feu)
