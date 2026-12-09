@@ -1,210 +1,193 @@
 from tkiteasy import *
-from pprint import pprint
 from random import randint
 from random import choice
 
-DIRECTIONS={
-            ">": [(0,1)],
-            "<": [(0,-1)],
-            "^": [(-1,0)],
-            "v": [(1,0)],
-            "1": [(0,-1), (1,0)],
-            "2":[(0,1), (1,0)],
-            "3":[(0,1), (-1,0)],
-            "4":[(0,-1), (-1,0)]
-            }
-plan=[]
-with open("plan.txt", "r") as f:
-    entete = f.readline().strip().split()
-    c=int(entete[0])
-    l=int(entete[1])
 
-    for i in range(l):
-        line=f.readline().strip()
-        plan.append(line)
+TAILLE_CASE = 20
+PAUSE = 0.3
+NBVEC = 8
+GEN = 10
 
+COULEURS = ["yellow", "red", "blue", "green", "orange", "purple", "pink"]
 
-TAILLE_CASE=20
-XFEN=c*TAILLE_CASE
-YFEN=l*TAILLE_CASE
-PAUSE=0.3
-NBVEC=8
-GEN=10
-
-g=ouvrirFenetre(XFEN, YFEN)
-
-def dessiner_plan(g, plan, l, c):
-    for num_l in range(l):
-        for num_c in range(c):
-            case=plan[num_l][num_c]
-            x=num_c*TAILLE_CASE
-            y=num_l*TAILLE_CASE
-            if case=="#":
-                g.dessinerRectangle(x, y, TAILLE_CASE, TAILLE_CASE, "brown")
-            else:
-                g.dessinerRectangle(x, y, TAILLE_CASE, TAILLE_CASE, "white")
+DIRECTIONS = {
+    ">": [(0,1)],
+    "<": [(0,-1)],
+    "^": [(-1,0)],
+    "v": [(1,0)],
+    "1": [(0,-1), (1,0)],
+    "2": [(0,1), (1,0)],
+    "3": [(0,1), (-1,0)],
+    "4": [(0,-1), (-1,0)]
+}
 
 
-def lecture_position(plan, l, c):
-    nbre_l=len(plan)
-    if l<0 or l>=nbre_l:
-        return None
-    nbre_c=len(plan[l])
-    if c<0 or c>=nbre_c:
-        return None
-    return plan[l][c] 
+class Plan:
 
-def position_occupee(position, voitures):
-    for voiture in voitures:
-        if voiture.actif and voiture.position==position:
-            return True
-    return False 
+    def __init__(self, fichier):
+        self.plan = []
+        self.voitures = set()
+        self.dessins = {}
+
+        with open(fichier, "r") as f:
+            entete = f.readline().strip().split()
+            self.c = int(entete[0])
+            self.l = int(entete[1])
+
+            for i in range(self.l):
+                line = f.readline().strip()
+                self.plan.append(line)
+
+        self.g = ouvrirFenetre(
+            self.c * TAILLE_CASE,
+            self.l * TAILLE_CASE
+        )
+
+        self.entrees = self.trouver_entrees()
 
 
-class Voiture:
+    def dessiner_plan(self):
+        for num_l in range(self.l):
+            for num_c in range(self.c):
+                case = self.plan[num_l][num_c]
+                x = num_c * TAILLE_CASE
+                y = num_l * TAILLE_CASE
 
-    def __init__(self, position, direction):
-        self.position = position
-        self.direction = direction
-        self.actif = True
-        self.dessin=None
+                if case == "#":
+                    couleur = "brown"
+                else:
+                    couleur = "white"
 
-    def choix(self, plan, voitures):
-        case=lecture_position(plan, self.position[0], self.position[1])
-        directions_possibles=[]
+                self.g.dessinerRectangle(
+                    x, y, TAILLE_CASE, TAILLE_CASE, couleur
+                )
+
+
+    def lecture_position(self, l, c):
+        if l < 0 or l >= self.l:
+            return None
+
+        if c < 0 or c >= self.c:
+            return None
+
+        return self.plan[l][c]
+
+    def dessiner_voiture(self, position):
+        x = position[1] * TAILLE_CASE
+        y = position[0] * TAILLE_CASE
+        couleur = choice(COULEURS)
+
+        return self.g.dessinerRectangle(x, y, TAILLE_CASE, TAILLE_CASE, couleur)
+
+    def ajouter_voiture(self, position):
+        if position not in self.voitures:
+            self.voitures.add(position)
+            self.dessins[position] = self.dessiner_voiture(position)
+
+    def creer_voitures(self):
+        positions_libres = []
+
+        for ligne in range(self.l):
+            for colonne in range(self.c):
+                if self.plan[ligne][colonne] in DIRECTIONS:
+                    positions_libres.append((ligne, colonne))
+
+        for i in range(min(NBVEC, len(positions_libres))):
+            position = choice(positions_libres)
+            positions_libres.remove(position)
+
+            self.ajouter_voiture(position)
+
+    def choix(self, position):
+        case = self.lecture_position(position[0], position[1])
+        directions_possibles = []
 
         if case in DIRECTIONS:
             for dl, dc in DIRECTIONS[case]:
-                nouv_l=self.position[0]+dl
-                nouv_c=self.position[1]+dc
-                case_suivante=lecture_position(plan, nouv_l, nouv_c)
-                if case_suivante!="#" and not position_occupee((nouv_l, nouv_c), voitures):
+                nouv_l = position[0] + dl
+                nouv_c = position[1] + dc
+
+                case_suivante = self.lecture_position(nouv_l, nouv_c)
+
+                if case_suivante != "#" and (nouv_l, nouv_c) not in self.voitures:
                     directions_possibles.append((dl, dc))
+
         if directions_possibles:
-            self.direction= choice(directions_possibles)
+            return choice(directions_possibles)
+
+        return (0, 0)
+
+
+    def avancer(self, position):
+        direction = self.choix(position)
+
+        if direction == (0, 0):
+            return
+
+        nouv_l = position[0] + direction[0]
+        nouv_c = position[1] + direction[1]
+        nouvelle_position = (nouv_l, nouv_c)
+
+        dessin = self.dessins.pop(position)
+        self.voitures.remove(position)
+
+        if self.lecture_position(nouv_l, nouv_c) is None:
+            self.g.supprimer(dessin)
+
         else:
-            self.direction = (0, 0)
+            self.voitures.add(nouvelle_position)
+            self.dessins[nouvelle_position] = dessin
 
-    def avancer(self, plan, voitures):
-        nouv_l=self.position[0]+self.direction[0]
-        nouv_c=self.position[1]+self.direction[1]
-        case_suivante=lecture_position(plan, nouv_l, nouv_c)
+            dx = direction[1] * TAILLE_CASE
+            dy = direction[0] * TAILLE_CASE
 
-        if case_suivante is None:
-            self.position=(nouv_l, nouv_c)
-            self.actif=False
-        elif case_suivante!="#" and not position_occupee((nouv_l, nouv_c), voitures):
-            self.position=(nouv_l, nouv_c)
-       
+            self.g.deplacer(dessin, dx, dy)
 
-def dessiner_voiture(g, voiture):
-     x=voiture.position[1]*TAILLE_CASE
-     y=voiture.position[0]*TAILLE_CASE
-     taille_voiture=TAILLE_CASE
-     return g.dessinerRectangle(x, y, taille_voiture, taille_voiture, "yellow")
 
-def deplacer_voiture(g, dessin_voiture, voiture):
-    dx=voiture.direction[1]*TAILLE_CASE
-    dy=voiture.direction[0]*TAILLE_CASE
-    return g.deplacer(dessin_voiture, dx, dy)
+    def trouver_entrees(self):
+        entrees = []
 
-def creer_voitures(plan, l, c, NBVEC):
-    voitures=[]
-    positions_libres=[]
-    for ligne in range(l):
-        for colonne in range(c):
-            if plan[ligne][colonne] in DIRECTIONS:
-                positions_libres.append((ligne, colonne))
-    for i in range(min(NBVEC, len(positions_libres))):
-        position_dep=choice(positions_libres)
-        positions_libres.remove(position_dep)
-        
-        voiture=Voiture(position_dep, (0, 0))
-        voitures.append(voiture)
-    return voitures
+        for ligne in range(self.l):
+            for colonne in range(self.c):
+                case = self.plan[ligne][colonne]
 
-def trouver_entrees(plan, l, c):
-    entrees=[]
-    
-    for ligne in range(l):
-        for colonne in range(c):
-            case=plan[ligne][colonne]
+                if (
+                    (ligne == 0 and case == "v")
+                    or (ligne == self.l-1 and case == "^")
+                    or (colonne == 0 and case == ">")
+                    or (colonne == self.c-1 and case == "<")
+                ):
+                    entrees.append((ligne, colonne))
 
-            if (
-                (ligne==0 and case =="v")
-                or (ligne==l-1 and case =="^")
-                or (colonne==0 and case ==">")
-                or (colonne==c-1 and case =="<")
-            ):
-                entrees.append((ligne, colonne))
-    return entrees
+        return entrees
 
-def generer_voitures(g, voitures, entrees):
-    for position in entrees:
 
-        if not position_occupee(position, voitures):
+    def generer_voitures(self):
+        for position in self.entrees:
+            if position not in self.voitures:
+                if randint(1, 100) <= GEN:
+                    self.ajouter_voiture(position)
 
-            if randint(1, 100) <= GEN:
-                voiture=Voiture(position, (0, 0))
-                voiture.dessin= dessiner_voiture(g, voiture)
-                voitures.append(voiture)
 
-dessiner_plan(g, plan, l, c)
 
-voitures=creer_voitures(plan, l, c, NBVEC)
-entrees=trouver_entrees(plan, l, c)
 
-for voiture in voitures:
-    voiture.dessin=dessiner_voiture(g, voiture)
+    def simulation(self):
+        self.dessiner_plan()
+        self.creer_voitures()
 
-while True:
+        while True:
+            for position in self.voitures.copy():
+                self.avancer(position)
 
-    for voiture in voitures:
-        position_avant = voiture.position
-        voiture.choix(plan, voitures)
-        voiture.avancer(plan, voitures)
+            self.generer_voitures()
 
-        if not voiture.actif:
-            g.supprimer(voiture.dessin)
+            self.g.actualiser()
+            self.g.pause(PAUSE)
 
-        elif voiture.position != position_avant:
-            deplacer_voiture(g, voiture.dessin, voiture)
-    voitures = [voiture for voiture in voitures if voiture.actif]
+            if self.g.recupererClic() is not None:
+                break
 
-    generer_voitures(g, voitures, entrees)
-    g.actualiser()
-    g.pause(PAUSE)
+        self.g.fermerFenetre()
 
-    if g.recupererClic() is not None:
-        break       
-g.fermerFenetre()
-
-dessiner_plan(g, plan, l, c)
-voitures = creer_voitures(plan, l, c, NBVEC)
-entrees = trouver_entrees(plan, l, c)
-
-for voiture in voitures:
-    voiture.dessin = dessiner_voiture(g, voiture)
-
-while True:
-    for voiture in voitures:
-        position_avant = voiture.position
-        voiture.choix(plan, voitures)
-        voiture.avancer(plan, voitures)
-
-        if not voiture.actif:
-            g.supprimer(voiture.dessin)
-        elif voiture.position != position_avant:
-            deplacer_voiture(g, voiture.dessin, voiture)
-
-    voitures = [v for v in voitures if v.actif]
-    generer_voitures(g, voitures, entrees)
-
-    g.actualiser()
-    g.pause(PAUSE)
-
-    if g.recupererClic() is not None:
-        break
-
-g.fermerFenetre()
-
+jeu = Plan("plan.txt")
+jeu.simulation()

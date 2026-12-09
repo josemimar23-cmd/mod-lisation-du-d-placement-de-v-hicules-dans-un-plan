@@ -72,22 +72,17 @@ class Plan:
 
         return self.plan[l][c]
 
-
     def dessiner_voiture(self, position):
         x = position[1] * TAILLE_CASE
         y = position[0] * TAILLE_CASE
         couleur = choice(COULEURS)
 
-        return self.g.dessinerRectangle(
-            x, y, TAILLE_CASE, TAILLE_CASE, couleur
-        )
-
+        return self.g.dessinerRectangle(x, y, TAILLE_CASE, TAILLE_CASE, couleur)
 
     def ajouter_voiture(self, position):
         if position not in self.voitures:
             self.voitures.add(position)
             self.dessins[position] = self.dessiner_voiture(position)
-
 
     def creer_voitures(self):
         positions_libres = []
@@ -102,7 +97,6 @@ class Plan:
             positions_libres.remove(position)
 
             self.ajouter_voiture(position)
-
 
     def choix(self, position):
         case = self.lecture_position(position[0], position[1])
