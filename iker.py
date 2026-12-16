@@ -1,26 +1,35 @@
 from tkiteasy import *
 from random import randint
 from random import choice
+import matplotlib.pyplot as plt
+from matplotlib.colors import ListedColormap
+
 
 
 TAILLE_CASE = 20
+MARGE = 3
 PAUSE = 0.3
-NBVEC = 8
-GEN = 10
+NBVEC = 30
+GEN = 30
+DUREE_FEU = 10
+PAUSE_MIN = 0.02
+PAUSE_MAX = 1.0
+FACTEUR_PAUSE = 1.5
 
-COULEURS = ["yellow", "red", "blue", "green", "orange", "purple", "pink"]
+
+COULEURS = ["yellow", "blue", "orange", "purple", "pink", "cyan"]
+
 
 DIRECTIONS = {
-    ">": [(0,1)],
-    "<": [(0,-1)],
-    "^": [(-1,0)],
-    "v": [(1,0)],
-    "1": [(0,-1), (1,0)],
-    "2": [(0,1), (1,0)],
-    "3": [(0,1), (-1,0)],
-    "4": [(0,-1), (-1,0)]
+    ">": [(0, 1)],
+    "<": [(0, -1)],
+    "^": [(-1, 0)],
+    "v": [(1, 0)],
+    "1": [(0, -1), (1, 0)],
+    "2": [(0, 1), (1, 0)],
+    "3": [(0, 1), (-1, 0)],
+    "4": [(0, -1), (-1, 0)]
 }
-
 
 class Plan:
 
@@ -29,22 +38,34 @@ class Plan:
         self.voitures = set()
         self.dessins = {}
 
+        self.feux = {
+            (0, 27): "V",
+            (1, 29): "R",
+            (2, 26): "R",
+            (3, 28): "V",
+            (6, 26): "V",
+            (10, 29): "V"
+        }
+
+        self.dessins_feux = {}
+        self.tour = 0
+
+        self.pause_tour = PAUSE
+        self.en_pause = False
+
         with open(fichier, "r") as f:
             entete = f.readline().strip().split()
             self.c = int(entete[0])
             self.l = int(entete[1])
-
-            for i in range(self.l):
+            for _ in range(self.l):
                 line = f.readline().strip()
                 self.plan.append(line)
 
-        self.g = ouvrirFenetre(
-            self.c * TAILLE_CASE,
-            self.l * TAILLE_CASE
-        )
+        self.blocages = [[0] * self.c for _ in range(self.l)]
+
+        self.g = ouvrirFenetre(self.c * TAILLE_CASE, self.l * TAILLE_CASE)
 
         self.entrees = self.trouver_entrees()
-
 
     def dessiner_plan(self):
         for num_l in range(self.l):
@@ -58,26 +79,23 @@ class Plan:
                 else:
                     couleur = "white"
 
-                self.g.dessinerRectangle(
-                    x, y, TAILLE_CASE, TAILLE_CASE, couleur
-                )
-
+                self.g.dessinerRectangle(x, y, TAILLE_CASE, TAILLE_CASE, couleur)
 
     def lecture_position(self, l, c):
         if l < 0 or l >= self.l:
             return None
-
         if c < 0 or c >= self.c:
             return None
-
         return self.plan[l][c]
 
     def dessiner_voiture(self, position):
-        x = position[1] * TAILLE_CASE
-        y = position[0] * TAILLE_CASE
+        x = position[1] * TAILLE_CASE + MARGE
+        y = position[0] * TAILLE_CASE + MARGE
         couleur = choice(COULEURS)
 
-        return self.g.dessinerRectangle(x, y, TAILLE_CASE, TAILLE_CASE, couleur)
+        return self.g.dessinerRectangle(
+            x, y, TAILLE_CASE - 2 * MARGE, TAILLE_CASE - 2 * MARGE, couleur
+        )
 
     def ajouter_voiture(self, position):
         if position not in self.voitures:
@@ -92,13 +110,17 @@ class Plan:
                 if self.plan[ligne][colonne] in DIRECTIONS:
                     positions_libres.append((ligne, colonne))
 
-        for i in range(min(NBVEC, len(positions_libres))):
+        for _ in range(min(NBVEC, len(positions_libres))):
             position = choice(positions_libres)
             positions_libres.remove(position)
 
             self.ajouter_voiture(position)
 
     def choix(self, position):
+        if position in self.feux:
+            if not self.etat_feu(position):
+                return (0, 0)
+
         case = self.lecture_position(position[0], position[1])
         directions_possibles = []
 
@@ -114,14 +136,14 @@ class Plan:
 
         if directions_possibles:
             return choice(directions_possibles)
-
         return (0, 0)
-
 
     def avancer(self, position):
         direction = self.choix(position)
 
         if direction == (0, 0):
+            ligne, colonne = position
+            self.blocages[ligne][colonne] += 1
             return
 
         nouv_l = position[0] + direction[0]
@@ -143,7 +165,6 @@ class Plan:
 
             self.g.deplacer(dessin, dx, dy)
 
-
     def trouver_entrees(self):
         entrees = []
 
@@ -153,14 +174,13 @@ class Plan:
 
                 if (
                     (ligne == 0 and case == "v")
-                    or (ligne == self.l-1 and case == "^")
+                    or (ligne == self.l - 1 and case == "^")
                     or (colonne == 0 and case == ">")
-                    or (colonne == self.c-1 and case == "<")
+                    or (colonne == self.c - 1 and case == "<")
                 ):
                     entrees.append((ligne, colonne))
 
         return entrees
-
 
     def generer_voitures(self):
         for position in self.entrees:
@@ -168,26 +188,102 @@ class Plan:
                 if randint(1, 100) <= GEN:
                     self.ajouter_voiture(position)
 
+    def etat_feu(self, position):
+        phase = (self.tour // DUREE_FEU) % 2
+
+        if phase == 0:
+            return self.feux[position] == "V"
+
+        else:
+            return self.feux[position] == "R"
+
+    def dessiner_feux(self):
+        for position in self.feux:
+            x = position[1] * TAILLE_CASE
+            y = position[0] * TAILLE_CASE
+
+            if self.etat_feu(position):
+                couleur = "green"
+            else:
+                couleur = "red"
+
+            fond = self.g.dessinerDisque(x + 6, y + 6, 6, "black")
+            feu = self.g.dessinerDisque(x + 6, y + 6, 4, couleur)
+            self.dessins_feux[position] = (fond, feu)
+
+    def actualiser_feux(self):
+        for fond, feu in self.dessins_feux.values():
+            self.g.supprimer(fond)
+            self.g.supprimer(feu)
+
+        self.dessins_feux.clear()
+        self.dessiner_feux()
 
 
+
+    def afficher_carte_chaleur_blocages(self):
+        grille = []
+
+        for l in range(self.l):
+            ligne = []
+            for c in range(self.c):
+                if self.plan[l][c] == "#":
+                    ligne.append(-1)
+                else:
+                    ligne.append(self.blocages[l][c])
+            grille.append(ligne)
+
+        couleurs = ["dimgray"] + list(plt.cm.YlOrRd(range(256)))
+        palette = ListedColormap(couleurs)
+
+        plt.imshow(grille, cmap=palette)
+        plt.colorbar(label="Tours d'arrêt / blocage")
+        plt.title("Carte des arrêts et blocages après " + str(self.tour) + " tours")
+        plt.show()
+
+
+    def traiter_touche(self, touche):
+        if touche == "Up":
+            self.pause_tour = max(PAUSE_MIN, self.pause_tour / FACTEUR_PAUSE)
+            print("Pause :", round(self.pause_tour, 3), "s")
+
+        elif touche == "Down":
+            self.pause_tour = min(PAUSE_MAX, self.pause_tour * FACTEUR_PAUSE)
+            print("Pause :", round(self.pause_tour, 3), "s")
+
+        elif touche == "space":
+            self.en_pause = not self.en_pause
+            print("Simulation en pause" if self.en_pause else "Simulation reprise")
+
+    def tour_de_jeu(self):
+        for position in self.voitures.copy():
+            self.avancer(position)
+
+        self.generer_voitures()
+
+        self.tour += 1
+        self.actualiser_feux()
 
     def simulation(self):
         self.dessiner_plan()
         self.creer_voitures()
+        self.dessiner_feux()
 
         while True:
-            for position in self.voitures.copy():
-                self.avancer(position)
+            self.traiter_touche(self.g.recupererTouche())
 
-            self.generer_voitures()
+            if not self.en_pause:
+                self.tour_de_jeu()
 
             self.g.actualiser()
-            self.g.pause(PAUSE)
+            self.g.pause(0.05 if self.en_pause else self.pause_tour)
 
             if self.g.recupererClic() is not None:
                 break
 
         self.g.fermerFenetre()
+        self.afficher_carte_chaleur_blocages()
+
 
 jeu = Plan("plan.txt")
 jeu.simulation()
